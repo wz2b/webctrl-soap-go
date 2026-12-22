@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"time"
+
 	alcsoap "github.com/wz2b/webctrl-soap-go"
 )
 
@@ -45,21 +46,18 @@ func main() {
 			for k, v := range types {
 				fmt.Printf("%s\t%d\n", k, v)
 			}
-
 		}
-
 	}
 
 	fmt.Println("\nFinal count of types")
 	for k, v := range types {
 		fmt.Printf("%s\t%d\n", k, v)
 	}
-
 }
 
 func getChildren(eval alcsoap.EvalService, gql string, filter func(alcsoap.GqlNode) bool, out chan<- alcsoap.GqlNode) {
+	defer close(out)
 	recurse(eval, gql, filter, out)
-	close(out)
 }
 
 func recurse(eval alcsoap.EvalService, gql string, filter func(alcsoap.GqlNode) bool, out chan<- alcsoap.GqlNode) {
@@ -69,13 +67,14 @@ func recurse(eval alcsoap.EvalService, gql string, filter func(alcsoap.GqlNode) 
 	children, err := eval.GetChildren(gql, filter)
 
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "unable to get children of %s: %s", gql, err)
-		close(out)
+		fmt.Fprintf(os.Stderr, "unable to get children of %s: %s\n", gql, err)
+		return
 	}
 
 	for _, node := range children {
 		node.ReferenceName = gql + "/" + node.ReferenceName
 		out <- node
+
 		switch node.Type {
 		case "AREA",
 			"EQUIPMENT", "BEQU",
@@ -83,7 +82,9 @@ func recurse(eval alcsoap.EvalService, gql string, filter func(alcsoap.GqlNode) 
 			"BBI", "BBO", "BBV",
 			"LPOINT", // ANI2, BNI2, etc.
 			"BMAI", "BMBO", "BMBV",
-			"BMSI", "BMSO", "BMSV":
+			"BMSI", "BMSO", "BMSV",
+			"BAF", "BRS", "BSPTCS", "BPID",
+			"BMAO", "BMAV", "BMBI":
 			recurse(eval, node.ReferenceName, filter, out)
 		}
 	}

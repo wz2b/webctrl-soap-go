@@ -35,7 +35,7 @@ func main() {
 }
 
 func build() error {
-	cmds := []string{"trend_export", "trend_export_f1j", "areas", "alcsoap_write_value", "search"}
+	cmds := []string{"trend_export", "trend_export_f1j", "areas", "alcsoap_write_value", "search", "report"}
 	arches := []string{
 		"linux/386",
 		"linux/amd64",

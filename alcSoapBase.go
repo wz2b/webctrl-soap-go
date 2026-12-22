@@ -44,6 +44,7 @@ type SoapService struct {
 	Eval     EvalService
 	Trend    TrendService
 	F1JTrend F1JTrendService
+	Report   ReportService
 
 	httpClient *http.Client
 }
@@ -72,6 +73,14 @@ type F1JTrendService struct {
 
 	parent    *SoapService
 	chunkSize int
+}
+
+type ReportService struct {
+	User     string
+	password string
+	Endpoint string
+
+	parent *SoapService
 }
 
 // NewSoapService creates a WebCTRL SOAP service using the default HTTP client.
@@ -142,11 +151,18 @@ func NewSoapServiceWithHTTPClient(host string, user string, password string, htt
 			password:  password,
 			chunkSize: 2000,
 		},
+
+		Report: ReportService{
+			Endpoint: host + "_common/webservices/Report",
+			User:     user,
+			password: password,
+		},
 	}
 
 	service.Eval.parent = service
 	service.Trend.parent = service
 	service.F1JTrend.parent = service
+	service.Report.parent = service
 
 	return service
 }
@@ -221,7 +237,14 @@ func NewHTTPClientWithExtraCAPEM(extraCAs ...[]byte) (*http.Client, error) {
 // 	}
 // }
 
-func call(httpClient *http.Client, endpoint string, username string, password string, payload string) ([]byte, error) {
+func call(httpClient *http.Client, endpoint, username, password, payload string) ([]byte, error) {
+	return callWithSOAPAction(
+		httpClient, endpoint, username, password,
+		payload, "grafana-alcsoap",
+	)
+}
+
+func callWithSOAPAction(httpClient *http.Client, endpoint, username, password, payload, soapAction string) ([]byte, error) {
 	if httpClient == nil {
 		httpClient = &http.Client{
 			Timeout: 30 * time.Second,
@@ -239,7 +262,7 @@ func call(httpClient *http.Client, endpoint string, username string, password st
 
 	request.Header.Set("Accept", "text/xml, multipart/related")
 	request.Header.Set("Content-Type", "text/xml; charset=utf-8")
-	request.Header.Set("SOAPAction", "grafana-alcsoap")
+	request.Header.Set("SOAPAction", soapAction)
 	request.Header.Set("Authorization", basicAuth(username, password))
 
 	response, err := httpClient.Do(request)
